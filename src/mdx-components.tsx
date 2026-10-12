@@ -1,5 +1,6 @@
 import type { MDXComponents } from "mdx/types";
 import type { ComponentProps } from "react";
+import Image, { type ImageProps } from "next/image";
 import Divider from "@/components/ui/divider";
 
 const components: MDXComponents = {
@@ -23,7 +24,7 @@ const components: MDXComponents = {
   ),
   p: ({ className, ...props }: ComponentProps<"p">) => (
     <p
-      className={`mb-5 text-base text-foreground-secondary md:text-lg ${className ?? ""}`}
+      className={`mb-5 indent-4 text-base text-foreground-secondary md:text-lg ${className ?? ""}`}
       {...props}
     />
   ),
@@ -62,7 +63,7 @@ const components: MDXComponents = {
   ),
   figure: ({ className, ...props }: ComponentProps<"figure">) => (
     <figure
-      className={`border border-code-border bg-code-bg text-code-text ${className ?? ""}`}
+      className={`my-8 border border-code-border bg-code-bg text-code-text ${className ?? ""}`}
       {...props}
     />
   ),
@@ -77,6 +78,30 @@ const components: MDXComponents = {
       className={`overflow-x-auto p-4 font-mono text-md leading-relaxed ${className ?? ""}`}
       {...props}
     />
+  ),
+  table: ({ className, ...props }: ComponentProps<"table">) => (
+    // 모바일에서 표가 화면보다 넓으면 표만 가로 스크롤되도록 감싼다
+    <div className="mb-5 overflow-x-auto">
+      <table
+        className={`w-full border-collapse text-sm text-foreground-secondary md:text-base ${className ?? ""}`}
+        {...props}
+      />
+    </div>
+  ),
+  th: ({ className, ...props }: ComponentProps<"th">) => (
+    <th
+      className={`border-b-2 border-border px-3 py-2 font-semibold text-foreground [&:not([align])]:text-left ${className ?? ""}`}
+      {...props}
+    />
+  ),
+  td: ({ className, ...props }: ComponentProps<"td">) => (
+    <td
+      className={`border-b border-border px-3 py-2 ${className ?? ""}`}
+      {...props}
+    />
+  ),
+  Image: ({ className, alt, ...props }: ImageProps) => (
+    <Image className={`mb-5 h-auto w-full ${className ?? ""}`} alt={alt} {...props} />
   ),
 };
 

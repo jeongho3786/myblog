@@ -11,11 +11,12 @@ const nextConfig: NextConfig = {
 
 const withMDX = createMDX({
   options: {
+    remarkPlugins: ["remark-gfm"],
     rehypePlugins: [
       [
         "rehype-pretty-code",
         {
-          theme: "github-dark",
+          theme: "one-dark-pro",
           keepBackground: false,
         },
       ],
