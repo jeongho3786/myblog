@@ -21,14 +21,16 @@
   --color-primary: #24408e;
   /* 대안 accent (레드) — primary와 동시에 쓰는 두 번째 색이 아니라 교체용 선택지 */
   --color-accent-alt: #8e2a24;
-  /* 코드블록 패널 배경 */
-  --color-code-bg: #1c1c1a;
+  /* 코드블록 패널 배경 — front-playground 라이브 코딩 블록(CodeMirror oneDark)과 맞춤 */
+  --color-code-bg: #282c34;
   /* 코드블록 테두리 / 파일명 탭 구분선 */
-  --color-code-border: #55524a;
+  --color-code-border: #3e4148;
   /* 코드블록 파일명 탭 텍스트, disabled 컨트롤 텍스트 */
   --color-code-tab: #b9b6ad;
   /* 코드블록 본문 텍스트 */
-  --color-code-text: #e8e6e1;
+  --color-code-text: #abb2bf;
+  /* 코드블록 줄 번호 */
+  --color-code-gutter: #7d8799;
   /* 비활성 컨트롤 배경 */
   --color-disabled-bg: #f0efeb;
 
@@ -94,4 +96,20 @@ input,
 textarea,
 select {
   border-radius: 0;
+}
+
+/* 코드블록 줄 번호 — rehype-pretty-code가 줄마다 붙이는 [data-line]에 CSS counter로 번호를 단다.
+   front-playground 라이브 코딩 블록(CodeMirror)의 줄 번호 거터와 맞춤 */
+[data-rehype-pretty-code-figure] code {
+  counter-reset: line;
+}
+
+[data-rehype-pretty-code-figure] code > [data-line]::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 2ch;
+  margin-right: 1.5rem;
+  text-align: right;
+  color: var(--color-code-gutter);
 }

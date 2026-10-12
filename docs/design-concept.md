@@ -57,6 +57,7 @@
 39. (2026-10-04) **짧은 일기 `/diary`** ("한줄 일기"에서 이름 변경 — "한줄"은 원칙상 "한 줄"이라). 별도 테이블 `diary_entries`(0009, 본문 1000자, 공개 조회 · service role 쓰기). 목록은 최신순 5개씩, **페이지 번호 방식**(`?page=N`, offset + 개수 먼저 조회 — 범위 밖 `.range()`는 416이라, 넘는 번호는 마지막 페이지로 redirect). 페이지 이동 UI는 `← 이전  1 … 4 5 6 … 20  다음 →`(처음·끝 + 현재 앞뒤 2개). 사이드바 트리 **맨 아래**에 글과 같은 파일 항목으로 고정. 어드민이면 같은 페이지 하단에 작성 폼(RHF), 각 항목에 그 자리 수정(입력창 전환)·삭제(두 단계 확인) — `dal.ts`에 막지 않고 true/false만 돌려주는 `isAdmin()` 추가(판별 규칙은 `isAdminUser` 하나로 `verifyAdmin`과 공유), 세 액션은 각자 `verifyAdmin()`. 세션을 읽는 공개 페이지가 생겨 **`proxy.ts` matcher에 `/diary` 추가**(서버 컴포넌트는 갱신한 토큰을 쿠키에 못 써서 로그인이 풀릴 수 있음). `diary` slug 예약됨. [`diary-architecture.md`](./diary-architecture.md) 참고.
 40. (2026-10-04) **`tailwind-merge` 도입 — `cn()`(`src/lib/cn.ts`)**. 문제: `cva({ className })`는 기본 클래스 뒤에 이어 붙이기만 하는데, 우선순위는 class 속성 순서가 아니라 CSS 파일 안 순서로 정해지고 Tailwind는 같은 종류를 숫자 순으로 출력 → `<Button className="px-2 py-1">`가 실제로는 `px-4 py-2`로 그려지고 있었음(`category-row.tsx`). ui 컴포넌트 5개를 `cn(xxxVariants({ variant }), className)`으로 바꾸고, 커스텀 토큰 중 tailwind-merge가 스스로 분류하지 못하는 `tracking-snug`/`tracking-label`만 `extendTailwindMerge`로 등록(`text-2xs`/`text-md`는 크기 이름 형태라 자동 분류 — 처음엔 등록이 필요하다고 잘못 판단했다가 실행해 보고 정정). 짧은 일기의 작은 버튼을 원래 `<button>`에서 `ui/Button`(`text` variant) + className으로 되돌림. 크롬에서 확인: 카테고리 행 버튼 `8px 16px` → `2px 8px`/`4px 8px`, 일기 수정 버튼 `4px 8px`·11px·`muted`. `aria-invalid:`도 v4에서 생성되는 것을 CSS로 확인(37번 로그 정정). 패키지 매니저는 **pnpm**(npm은 이 `node_modules`에서 실패). [`css-architecture.md` §3.1](./css-architecture.md) 참고.
 41. (2026-10-04) **배포** — https://jeongho-blog.vercel.app (Vercel Hobby, `main` push 시 자동 배포), 저장소 public 전환. 배포 전 정리: 16×16 픽셀아트 파비콘(`src/app/icon.svg` + 180px `apple-icon.png`, 기본 `favicon.ico` 삭제), 데모 MDX 삭제(글이 0개면 빌드 실패라 테스트 글 하나 유지), 미사용 `public/*.svg` 삭제, README 작성, 사이드바 활성 아이콘의 정의되지 않은 `text-accent` → `text-foreground`. Supabase는 개발·운영 하나로 공유. [`deploy-plan.md`](./deploy-plan.md) 참고.
+42. (2026-10-12) **코드블록을 front-playground 라이브 코딩 블록(CodeMirror `oneDark`)과 비슷하게 변경**. Shiki 테마 `github-dark` → `one-dark-pro`, `code-bg`/`code-border`/`code-text`를 oneDark 값으로 교체, 줄 번호 추가(`globals.css`에서 `[data-line]::before` + CSS counter — 코드펜스에 `showLineNumbers`를 안 붙여도 전체 적용). `code-tab`은 disabled 텍스트와 공유라 유지. 각진 모서리 규칙은 그대로 유지(플레이그라운드는 `rounded-md`).
 
 ## 컬러
 
@@ -74,10 +75,11 @@
 | `border-muted` | `#D9D7D1` | 비활성(disabled) 요소 테두리 |
 | `primary` | `#24408E` (잉크블루) | 기본 accent |
 | `accent-alt` | `#8E2A24` (레드) | 대안 accent — primary와 동시에 쓰는 색이 아니라 교체용 선택지 |
-| `code-bg` | `#1C1C1A` | 코드블록 패널 배경 |
-| `code-border` | `#55524A` | 코드블록 테두리/탭 구분선 |
+| `code-bg` | `#282C34` | 코드블록 패널 배경 (CodeMirror oneDark, 2026-10-12 변경) |
+| `code-border` | `#3E4148` | 코드블록 테두리/탭 구분선 |
 | `code-tab` | `#B9B6AD` | 코드블록 파일명 탭 텍스트, disabled 텍스트 |
-| `code-text` | `#E8E6E1` | 코드블록 본문 텍스트 |
+| `code-text` | `#ABB2BF` | 코드블록 본문 텍스트 |
+| `code-gutter` | `#7D8799` | 코드블록 줄 번호 |
 | `disabled-bg` | `#F0EFEB` | 비활성 컨트롤 배경 |
 
 ## 폰트 — D2Coding (Naver)
@@ -97,7 +99,7 @@
 - **태그**: Default·Outline = 실선 테두리 / Filled = 배경 채움(테두리 없음)
 - **인풋**: 기본 상태 = 실선 테두리(muted) / Focused = 실선(accent)
 - **디바이더**: Rule(2px, 페이지/섹션 최상위 구조) · Divider(1px, 목록·카드 등 콘텐츠 경계) · Dotted(보조, 표/인라인)
-- **코드블록**: 어두운 패널(`#1C1C1A`) + 실선 테두리, 상단에 파일명 탭
+- **코드블록**: 어두운 패널(`#282C34`, oneDark) + 실선 테두리, 상단에 파일명 탭, 왼쪽에 줄 번호
 - **사이드바 트리 가이드라인**: 카테고리 폴더를 펼쳤을 때 하위 포스트 목록의 들여쓰기 세로선만 점선 유지 (유일한 점선 요소)
 - 각진 모서리(border-radius 0), 얇은 1px 보더 기본
 
