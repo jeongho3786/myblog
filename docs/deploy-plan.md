@@ -33,7 +33,7 @@
 | `IP_HASH_SALT` | 댓글 rate limit용 IP 해시 salt |
 | `ADMIN_USER_ID` | 어드민 Supabase uuid — 비어 있으면 아무도 `/admin`에 못 들어감 |
 
-- [x] **Function Region을 `iad1`(워싱턴) → `icn1`(서울)로 변경** (Settings → Functions, Hobby는 리전 1개만). 기본값 `iad1`에선 동적 페이지(`/diary`)가 요청마다 아시아의 Supabase와 태평양을 3~4번 왕복해 TTFB 0.58~0.77초(콜드 스타트 1.79초), 정적 글(`/hello-world`)은 캐시 HIT로 0.07~0.27초였다. 응답 헤더 `X-Vercel-Id: icn1::iad1::…`의 두 번째 값이 함수 리전. 리전 변경은 **다음 배포부터** 적용된다.
+- [x] **Function Region을 `iad1`(워싱턴) → `icn1`(서울)로 변경** (Settings → Functions, Hobby는 리전 1개만). 기본값 `iad1`에선 동적 페이지(`/diary`)가 요청마다 아시아의 Supabase와 태평양을 3~4번 왕복해 TTFB 0.58~0.77초(콜드 스타트 1.79초), 정적 글(`/hello-world`)은 캐시 HIT로 0.07~0.27초였다. 응답 헤더 `X-Vercel-Id: icn1::iad1::…`의 두 번째 값이 함수 리전. 리전 변경은 **다음 배포부터** 적용된다. → 변경 후 `X-Vercel-Id: icn1::icn1::…`, `/diary` TTFB **0.26~0.48초**로 개선.
   - 그래도 느리면: `fetchDiaryPage`의 개수 조회 → 범위 조회(순차 2회)를 병렬로 바꿔 왕복 1회를 줄일 수 있다.
 - [ ] (도메인 구매 시) Vercel에 도메인 연결.
 
