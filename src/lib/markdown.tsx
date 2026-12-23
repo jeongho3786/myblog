@@ -32,16 +32,22 @@ const processor = unified()
 // MDX 글은 <Image>(next/image)를 직접 썼지만, markdown 이미지는 img 태그로 나온다.
 const markdownComponents = {
   ...components,
-  img: ({ className, alt, ...props }: ComponentProps<"img">) => (
-    // 업로드한 이미지는 가로 · 세로 크기를 미리 알 수 없어서, 크기가 꼭 필요한 next/image 대신 img를 쓴다
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      className={`mb-5 block h-auto max-w-full ${className ?? ""}`}
-      alt={alt ?? ""}
-      loading="lazy"
-      {...props}
-    />
-  ),
+  img: ({ className, alt, src, ...props }: ComponentProps<"img">) =>
+    // 주소가 비어 있으면(글쓰기 화면에서 업로드 중인 ![업로드 중...]() 표시) 빈 src로 페이지를 다시 요청하지 않게,
+    // 이미지 대신 설명 글자만 보여준다
+    !src ? (
+      <span className="mb-5 block text-sm text-muted">{alt ?? ""}</span>
+    ) : (
+      // 업로드한 이미지는 가로 · 세로 크기를 미리 알 수 없어서, 크기가 꼭 필요한 next/image 대신 img를 쓴다
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        className={`mb-5 block h-auto max-w-full ${className ?? ""}`}
+        alt={alt ?? ""}
+        src={src}
+        loading="lazy"
+        {...props}
+      />
+    ),
 } as Components;
 
 export async function renderMarkdown(markdown: string) {

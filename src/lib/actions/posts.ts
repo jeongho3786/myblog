@@ -13,6 +13,7 @@ import {
   SLUG_RULE_MESSAGE,
   TITLE_MAX_LENGTH,
 } from "@/lib/post-rules";
+import { extractImagePaths, POST_IMAGES_BUCKET } from "@/lib/post-images";
 
 // 글쓰기 화면(/write)의 저장 · 삭제. 테이블 정의는 supabase/migrations/0011_posts.sql 참고.
 // 모든 액션은 맨 앞에서 verifyAdmin()으로 어드민을 확인한 뒤 service role로 쓴다.
@@ -163,19 +164,19 @@ export async function savePost({
   return { error: null, id: data[0].id, slug: data[0].slug };
 }
 
-// 글을 삭제하고, 그 글의 댓글도 함께 지운다.
+// 글을 삭제하고, 그 글의 댓글과 본문 이미지도 함께 지운다.
 // 댓글(comments)은 외래 키가 아니라 post_slug로만 이어져 있어서 직접 지워야 한다.
 // 남겨두면 나중에 같은 slug로 새 글을 썼을 때 예전 댓글이 다시 보인다.
 export async function deletePost({ id }: { id: string }): Promise<ActionResult> {
   await verifyAdmin();
 
   // 글을 먼저 지운다: 댓글을 먼저 지웠는데 글 삭제가 실패하면, 글은 남고 댓글만 사라지기 때문.
-  // 지운 행의 slug를 돌려받아 댓글을 찾는 데 쓴다 — 0개면 그 사이 이미 삭제된 글
+  // 지운 행의 slug · 본문을 돌려받아 댓글 · 이미지를 찾는 데 쓴다 — 0개면 그 사이 이미 삭제된 글
   const { data, error } = await supabaseAdmin
     .from("posts")
     .delete()
     .eq("id", id)
-    .select("slug");
+    .select("slug, body");
 
   if (error) {
     console.error("[deletePost] 삭제 실패", error);
@@ -201,5 +202,42 @@ export async function deletePost({ id }: { id: string }): Promise<ActionResult> 
     };
   }
 
+  await deleteUnusedImages(data[0].body);
+
   return { error: null };
+}
+
+// 지운 글 본문에 있던 이미지 중, 다른 글에서 쓰지 않는 것만 Storage에서 지운다.
+// (이미지 주소를 다른 글에 복사해 썼을 수 있으므로, 남은 글 본문에 같은 경로가 있으면 남겨둔다)
+// 실패해도 글 · 댓글 삭제는 이미 끝났고 남은 파일은 사이트에 영향이 없어서, 화면에 에러를 띄우지 않고 로그만 남긴다
+async function deleteUnusedImages(body: string) {
+  const paths = extractImagePaths(body, process.env.NEXT_PUBLIC_SUPABASE_URL!);
+  if (paths.length === 0) return;
+
+  // 경로마다 남은 글 본문에 그 경로가 들어 있는지 확인한다 (지운 글은 이미 없으므로 걸리지 않는다)
+  const usage = await Promise.all(
+    paths.map(async (path) => {
+      const { count, error } = await supabaseAdmin
+        .from("posts")
+        .select("id", { count: "exact", head: true })
+        .ilike("body", `%${path}%`);
+
+      // 확인에 실패하면 지우지 않는다 (다른 글의 이미지를 잘못 지우는 것보다 파일이 남는 편이 낫다)
+      if (error) {
+        console.error("[deletePost] 이미지 사용 여부 확인 실패", path, error);
+        return { path, isUsed: true };
+      }
+
+      return { path, isUsed: (count ?? 0) > 0 };
+    }),
+  );
+
+  const unusedPaths = usage.filter((item) => !item.isUsed).map((item) => item.path);
+  if (unusedPaths.length === 0) return;
+
+  const { error } = await supabaseAdmin.storage.from(POST_IMAGES_BUCKET).remove(unusedPaths);
+
+  if (error) {
+    console.error("[deletePost] 이미지 삭제 실패", unusedPaths, error);
+  }
 }

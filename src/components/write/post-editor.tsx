@@ -82,6 +82,12 @@ const PostEditor = ({
   // 삭제 확인 중인지 (한 번 더 눌러야 삭제된다)
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
+  // 본문에 끌어다 놓거나 붙여넣은 이미지 업로드 상태
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  // 업로드 중에 저장하면 본문에 "업로드 중" 표시가 그대로 저장되므로 저장 버튼을 잠근다
+  const isSaveLocked = isPending || uploadingCount > 0;
+
   const {
     register,
     control,
@@ -199,9 +205,13 @@ const PostEditor = ({
 
           <div className="flex items-center gap-2">
             {/* 공개 중인 글을 draft로 저장하면 사이트에서 내려가므로, 버튼 이름으로 그걸 알린다 */}
+            {uploadingCount > 0 && (
+              <span className="text-sm text-muted">이미지 {uploadingCount}개 올리는 중...</span>
+            )}
+
             <Button
               type="button"
-              variant={isPending ? "disabled" : "secondary"}
+              variant={isSaveLocked ? "disabled" : "secondary"}
               onClick={save("draft")}
             >
               {status === "published" ? "비공개로 전환" : "임시저장"}
@@ -209,7 +219,7 @@ const PostEditor = ({
 
             <Button
               type="button"
-              variant={isPending ? "disabled" : "primary"}
+              variant={isSaveLocked ? "disabled" : "primary"}
               onClick={save("published")}
             >
               {status === "published" ? "수정하기" : "출간하기"}
@@ -334,7 +344,15 @@ const PostEditor = ({
                   },
                 }}
                 render={({ field }) => (
-                  <MarkdownEditor value={field.value} onChange={field.onChange} onBlur={field.onBlur} />
+                  <MarkdownEditor
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    // 새로 끌어다 놓거나 붙여넣으면 지난 실패 메시지는 지운다
+                    onUploadStart={() => setUploadError(null)}
+                    onUploadError={setUploadError}
+                    onUploadingChange={setUploadingCount}
+                  />
                 )}
               />
             </div>
@@ -345,6 +363,7 @@ const PostEditor = ({
           </div>
 
           {errors.body && <span className="text-xs text-accent-alt">{errors.body.message}</span>}
+          {uploadError && <span className="text-xs text-accent-alt">{uploadError}</span>}
         </div>
 
         {/* 이미 저장된 글(임시저장 · 공개)만 지울 수 있다. 한 번 더 눌러야 삭제된다 */}
