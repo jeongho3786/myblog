@@ -92,7 +92,7 @@ cn("a", isActive && "b")                        // false/null/undefined는 무�
 
 - **ui 컴포넌트 5개(Button · Input · Textarea · Tag · Divider) 전부 `cn`으로 합친다.** 새 ui 컴포넌트도 같은 방식으로.
 - **커스텀 토큰 등록**: tailwind-merge는 Tailwind 기본 이름 기준으로 "같은 속성"을 판단한다. `globals.css`의 토큰 중 스스로 알아보지 못하는 `tracking-snug` / `tracking-label`만 `extendTailwindMerge`로 등록했다 (등록 안 하면 `tracking-snug tracking-wide`가 둘 다 남음). `text-2xs` / `text-md`는 크기 이름 형태라 스스로 글자 크기로 분류하고, 색 토큰은 이름과 무관하게 색으로 처리해서 등록이 필요 없다 — 실제 실행으로 확인. **이름이 크기 형태(`xs`·`md`·`2xl`…)가 아닌 새 `tracking-*` 같은 토큰을 추가하면 `cn.ts`에도 등록한다.**
-- `cn` 없이 덮어쓰려고 ui 컴포넌트 대신 원래 태그를 새로 만들 필요가 없다 — 예: 짧은 일기의 작은 버튼은 `<Button variant="text" className="px-2 py-1 text-xs text-muted">`.
+- `cn` 없이 덮어쓰려고 ui 컴포넌트 대신 원래 태그를 새로 만들 필요가 없다 — 예: 작은 텍스트 버튼은 `<Button variant="text" className="px-2 py-1 text-xs text-muted">`.
 
 현재 존재하는 베이스 컴포넌트:
 
