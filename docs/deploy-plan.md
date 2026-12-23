@@ -51,7 +51,7 @@
 
 - [x] 테스트 카테고리 삭제 (`테스트`, `asd`, `자식dev`, `중복테스트`, `깊이테스트` 등 — 하위 폴더부터) — 2026-10-04 `/admin`에서 전부 삭제. 실제로 쓸 카테고리 구조는 글을 쓰면서 다시 구성.
 - [x] 테스트 MDX 글 정리 (`src/content/posts/`) — 2026-10-04 데모 글 3개 삭제, 테스트용 `hello-world.mdx` 하나만 남김.
-  - ⚠️ **글이 0개면 빌드 실패**: `import(\`@/content/posts/${slug}.mdx\`)`는 빌드 때 맞는 파일이 하나도 없으면 `Module not found`. 실제 글을 **먼저** 쓰고 나서 `hello-world.mdx`를 지운다.
+  - ⚠️ **글이 0개면 빌드 실패**: `import(\`@/content/posts/${slug}.mdx\`)`는 빌드 때 맞는 파일이 하나도 없으면 `Module not found`. 실제 글을 **먼저** 쓰고 나서 `hello-world.mdx`를 지운다. → 2026-12-23 글을 DB(`posts`)에 저장하는 방식으로 바뀌면서 `src/content/`와 이 제약은 없어졌다 ([`design-concept.md`](./design-concept.md) 44번 로그).
 - [x] 테스트 댓글 · `comment_rate_limits` 행 정리 — 2026-10-04 SQL로 전부 삭제.
 - [x] 테스트 짧은 일기(`diary_entries`, `테스트 일기 1~7` 등) 정리 — 2026-10-04 SQL로 전부 삭제.
 

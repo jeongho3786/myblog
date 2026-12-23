@@ -68,7 +68,7 @@ const CategoryCreateForm = ({ parentOptions }: { parentOptions: CategoryOption[]
 
       <label className="flex flex-col gap-1.5">
         <span className="text-sm text-muted">
-          slug (MDX의 category에 적는 값, 만든 뒤 수정 불가)
+          slug (영문 식별자, 만든 뒤 수정 불가)
         </span>
         <Input
           value={slug}

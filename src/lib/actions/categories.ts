@@ -116,7 +116,7 @@ export async function createCategory({
   return { error: null };
 }
 
-// 이름만 바꾼다. slug는 MDX와 DB를 잇는 식별자라서 받지 않는다 (수정 불가 방침)
+// 이름만 바꾼다. slug는 받지 않는다 (만든 뒤 수정 불가 방침)
 export async function renameCategory({
   id,
   name,
@@ -156,7 +156,7 @@ export async function renameCategory({
 }
 
 // 폴더를 다른 상위 폴더(또는 최상위)로 옮긴다. 하위 폴더들도 함께 따라간다.
-// MDX는 slug만 알고 경로는 DB에서 계산하므로, 옮겨도 MDX는 고칠 필요가 없다
+// 글은 바로 속한 폴더의 id(category_id)만 갖고 경로는 그때그때 계산하므로, 옮겨도 글은 고칠 필요가 없다
 export async function moveCategory({
   id,
   parentId,

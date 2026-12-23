@@ -121,13 +121,24 @@ create index comments_post_slug_created_at_id_idx
 - 인덱스는 오름차순이지만 B-tree는 역방향으로도 읽을 수 있어 `desc` 정렬에 그대로 쓰입니다(`Index Scan Backward`). 해당 글 구간의 최신 쪽 끝에서 21개만 읽고 멈추며, 커서 조건은 그 구간 안에서 시작 위치만 옮깁니다.
 - 행이 적을 땐 플래너가 `Seq Scan`을 고를 수 있습니다(그 편이 더 싸서). 인덱스 사용 여부는 `set enable_seqscan = off;` 후 `explain`으로 확인.
 
+### `0013_grant_comment_delete.sql` — 글 삭제 시 댓글도 삭제
+
+```sql
+grant delete on public.comments to service_role;
+```
+
+글을 삭제하는 서버 액션(`deletePost`, `src/lib/actions/posts.ts`)이 그 글의 댓글도 함께 지웁니다. `comments`는 글과 외래 키가 아니라 `post_slug` 텍스트로만 이어져 있어서(MDX 시절 글이 DB에 없었기 때문) DB가 알아서 지워주지 않습니다. 남겨두면 나중에 같은 slug로 새 글을 썼을 때 예전 댓글이 다시 보입니다.
+
+- 순서는 글 먼저, 댓글 나중. 댓글을 먼저 지웠는데 글 삭제가 실패하면 글은 남고 댓글만 사라지기 때문입니다. 댓글 삭제가 실패하면 직접 지울 수 있게 slug를 알려주는 에러를 돌려줍니다.
+- 공개된 글은 slug를 바꿀 수 없게 막아 두어서(글쓰기 화면 · `savePost`), 댓글이 글과 끊기지 않습니다.
+
 ### 권한 모델 요약
 
 세 가지 레이어가 독립적으로 작동하고, 셋 다 통과해야 실제 접근이 됩니다.
 
 | 레이어 | 하는 일 | anon | service_role |
 |---|---|---|---|
-| **GRANT** | "이 명령(select/insert/...)을 실행할 자격이 있는가" (테이블 단위, 거친 스위치) | insert 없음 (0002에서 회수) | select, insert만 (0003) |
+| **GRANT** | "이 명령(select/insert/...)을 실행할 자격이 있는가" (테이블 단위, 거친 스위치) | insert 없음 (0002에서 회수) | select, insert (0003), delete (0013) |
 | **RLS 활성화 여부** | 켜져 있으면 정책 없인 기본 전체 차단 | 켜짐 | 켜짐 |
 | **RLS 정책 / BYPASSRLS** | "어떤 행까지 허용하는가" | `comments` select만 정책 있음 | RLS 자체를 **우회**(BYPASSRLS 속성) — 정책 무관하게 통과 |
 

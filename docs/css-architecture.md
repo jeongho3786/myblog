@@ -11,7 +11,7 @@ flowchart TD
     A["globals.css<br/>@theme 토큰 정의"] --> B["Tailwind v4 엔진<br/>(@tailwindcss/postcss)"]
     B --> C["유틸리티 클래스 자동 생성<br/>(bg-primary, text-lg, tracking-wide...)"]
     C --> D["ui/*.tsx<br/>cva로 variant 조립 + cn()으로 className 병합"]
-    C --> E["mdx-components.tsx<br/>마크다운 태그별 오버라이드"]
+    C --> E["markdown-components.tsx<br/>글 본문 태그별 스타일"]
     D --> F["페이지/레이아웃 컴포넌트에서 조합"]
     E --> F
 ```
@@ -127,21 +127,24 @@ flowchart TD
 
 ---
 
-## 5. MDX 콘텐츠 스타일링 — `mdx-components.tsx`
+## 5. 글 본문 스타일링 — `markdown-components.tsx`
 
-`.mdx` 파일 본문의 마크다운 요소는 Tailwind 클래스가 자동으로 붙지 않으므로, `src/mdx-components.tsx`에서 태그별로 직접 오버라이드한다.
+markdown에서 나온 HTML 요소에는 Tailwind 클래스가 자동으로 붙지 않으므로, `src/lib/markdown-components.tsx`에서 태그별로 직접 오버라이드한다. 글 페이지와 글쓰기 미리보기가 같은 렌더러(`src/lib/markdown.tsx`의 `renderMarkdown`)를 써서 스타일도 같다. 렌더링 파이프라인은 [`architecture.md` §9](./architecture.md) 참고.
+
+> 2026-12-23 전까지는 MDX(`@next/mdx`)용 `src/mdx-components.tsx`였다. 글을 DB에 저장하면서 MDX를 걷어내고 이름 · 위치만 옮겼으며, 스타일 내용은 그대로다.
 
 ```mermaid
 flowchart LR
-    MDX[".mdx 원본"] --> Compile["@mdx-js/loader 컴파일"]
-    Compile --> Render["렌더링 시 useMDXComponents() 호출"]
-    Render --> Override["h1~h3/p/ul/ol/li/strong/a/blockquote/hr<br/>+ figure/figcaption/pre 오버라이드"]
+    MD["DB 글 본문<br/>(markdown)"] --> Render["renderMarkdown()<br/>remark → rehype"]
+    Render --> Override["h1~h3/p/ul/ol/li/strong/a/blockquote/hr/표<br/>+ figure/figcaption/pre 오버라이드"]
+    Render --> Img["img (markdown.tsx에서 추가)"]
 ```
 
 - 타이포그래피 오버라이드(`h1`~`h3`, `p`, `a`, `ul`/`ol`/`li`, `strong`, `blockquote`)는 반응형(`md:text-lg` 등)과 토큰(`text-foreground-secondary` 등)을 직접 조합해서 적용 — 별도 `@tailwindcss/typography` 플러그인은 쓰지 않기로 확정했다.
 - `hr`은 새로 스타일을 짜지 않고 기존 `Divider`(`divider` variant)를 재사용한다 — 마크다운 요소라도 이미 있는 베이스 컴포넌트를 우선한다.
-- **코드블록은 전용 `ui/code-block.tsx` 컴포넌트가 없다.** 대신 `next.config.ts`의 `rehype-pretty-code`가 코드펜스마다 뱉는 `<figure><figcaption>파일명</figcaption><pre><code>...</code></pre></figure>` 구조에 `figure`/`figcaption`/`pre` 오버라이드로 `code-bg`/`code-border`/`code-tab`/`code-text` 토큰을 입힌다. `keepBackground: false`로 Shiki 테마의 배경색을 끄고 우리 토큰이 배경을 직접 제어한다.
-- 각 오버라이드는 `className={...${className ?? ""}}` 형태로 MDX가 넘기는 className을 항상 뒤에 이어 붙여, 특정 코드펜스에서 개별 스타일을 얹을 여지를 남긴다.
+- **코드블록은 전용 `ui/code-block.tsx` 컴포넌트가 없다.** 대신 렌더러(`src/lib/markdown.tsx`)의 `rehype-pretty-code`가 코드펜스마다 뱉는 `<figure><figcaption>파일명</figcaption><pre><code>...</code></pre></figure>` 구조에 `figure`/`figcaption`/`pre` 오버라이드로 `code-bg`/`code-border`/`code-tab`/`code-text` 토큰을 입힌다. `keepBackground: false`로 Shiki 테마의 배경색을 끄고 우리 토큰이 배경을 직접 제어한다.
+- 각 오버라이드는 `className={...${className ?? ""}}` 형태로 렌더러가 넘기는 className(rehype-pretty-code가 붙이는 것 등)을 항상 뒤에 이어 붙여, 특정 코드펜스에서 개별 스타일을 얹을 여지를 남긴다.
+- 이미지는 `markdown.tsx`에서 일반 `<img>`(`max-w-full h-auto`)로 따로 더한다. 업로드한 이미지는 크기를 미리 알 수 없어서 `next/image`를 쓰지 않는다.
 
 ---
 
@@ -212,5 +215,5 @@ Tailwind v4는 `inset-x-*` 계열을 `left`/`right`가 아니라 **논리 속성
 1. 색상·크기·간격이 필요하면 먼저 `globals.css`의 기존 토큰(`--color-*`/`--text-*`/`--leading-*`/`--tracking-*`)에서 찾는다. 없는 값을 새로 하드코딩하기 전에 정말 새 토큰이 필요한지 확인한다.
 2. 여러 상태(variant)가 있는 컴포넌트면 `cva`로 작성하고 `VariantProps`로 타입을 추론시킨다 (§3). `className`은 `cn(xxxVariants({ variant }), className)`으로 합친다 (§3.1).
 3. 테두리는 기본이 실선이다. 점선을 쓰려는 경우 §4의 예외 규칙에 해당하는지 먼저 확인한다.
-4. 마크다운 본문에서만 쓰이는 요소면 `ui/`에 새 컴포넌트를 만들기 전에 `mdx-components.tsx` 오버라이드로 충분한지 먼저 검토한다.
+4. 마크다운 본문에서만 쓰이는 요소면 `ui/`에 새 컴포넌트를 만들기 전에 `markdown-components.tsx` 오버라이드로 충분한지 먼저 검토한다.
 5. 데모/테스트 목적 코드는 `ui/`가 아니라 `src/components/test/`에 둔다.

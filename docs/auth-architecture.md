@@ -1,6 +1,6 @@
 # 어드민 인증 아키텍처
 
-`/admin` 관리 페이지의 Google OAuth 로그인과 어드민 판별(403) 구조를 정리한 문서입니다. 어드민은 블로그 주인 한 명뿐이고, 관리 페이지는 UI 어디에도 링크가 없어 URL로 직접 들어가야 하지만 **URL을 숨기는 것만으로는 보안이 되지 않으므로** 실제 인증·인가를 거치도록 설계했습니다.
+`/admin` 관리 페이지 · `/write` 글쓰기 화면의 Google OAuth 로그인과 어드민 판별(403) 구조를 정리한 문서입니다. 어드민은 블로그 주인 한 명뿐이고, 관리 페이지는 UI 어디에도 링크가 없어 URL로 직접 들어가야 하지만 **URL을 숨기는 것만으로는 보안이 되지 않으므로** 실제 인증·인가를 거치도록 설계했습니다.
 
 ---
 
@@ -117,6 +117,10 @@ Google 계정만 있으면 누구나 인증까지는 통과할 수 있다(동의
 | 로그인했지만 어드민 아님 | `forbidden()` → `src/app/forbidden.tsx` (403, 로그아웃 버튼 포함) |
 | 어드민 | 관리 화면 |
 
+`/write`(글쓰기)는 로그인하지 않았으면 `/admin`으로 보내고(로그인 버튼이 거기 있으므로), 로그인했지만 어드민이 아니면 같은 403, 어드민이면 글쓰기 화면을 보여준다.
+
+글 페이지(`/[slug]`)의 [수정] [삭제] 버튼은 페이지를 정적으로 두기 위해 브라우저에서 판단한다. `PostAdminActions`(client)가 `sb-<project-ref>-auth-token` 쿠키가 있을 때만 `checkIsAdmin()` 서버 액션(`isAdmin()`)을 부르고, 어드민일 때만 버튼을 그린다. 버튼은 화면 표시일 뿐이라 실제 권한은 `deletePost`의 `verifyAdmin()`이 막는다.
+
 ---
 
 ## 4. 파일 구성
@@ -124,11 +128,13 @@ Google 계정만 있으면 누구나 인증까지는 통과할 수 있다(동의
 | 파일 | 역할 |
 |---|---|
 | `src/lib/supabase/session-client.ts` | `createSessionClient()` — 로그인 세션 쿠키를 읽고 쓰는 클라이언트. 요청마다 쿠키가 다르므로 매번 새로 만든다. 서버 컴포넌트 렌더링 중엔 쿠키를 쓸 수 없어 `setAll`을 `try/catch`로 감쌈 |
-| `src/proxy.ts` | `/admin` 요청 직전 세션 토큰 갱신. 403 판단은 하지 않음 |
-| `src/lib/actions/auth.ts` | `signInWithGoogle` / `signOut` 서버 액션 |
+| `src/proxy.ts` | `/admin`, `/write` 요청 직전 세션 토큰 갱신. 403 판단은 하지 않음 |
+| `src/lib/actions/auth.ts` | `signInWithGoogle` / `signOut` / `checkIsAdmin` 서버 액션 |
 | `src/app/auth/callback/route.ts` | 코드 S → 세션 교환, open redirect 방지 |
 | `src/lib/dal.ts` | `getCurrentUser()` / `verifyAdmin()` / `isAdmin()` — 로그인·어드민 판단을 한 곳에 모은 Data Access Layer. 판별 규칙은 `isAdminUser()` 하나 (`verifyAdmin`은 아니면 403, `isAdmin`은 true/false만 — 공개 페이지에서 어드민 전용 UI를 보여줄지 정할 때) |
 | `src/app/admin/page.tsx` | 로그인/403/관리 화면 분기 |
+| `src/app/write/page.tsx` | 로그인 안 함 → `/admin`, 어드민 아님 → 403, 어드민 → 글쓰기 화면 |
+| `src/components/post/post-admin-actions.tsx` | 글 페이지의 어드민 버튼 (브라우저에서 판단) |
 | `src/app/forbidden.tsx` | 403 화면 |
 | `next.config.ts` | `experimental.authInterrupts: true` (`forbidden()` 사용에 필요) |
 
@@ -136,8 +142,8 @@ Google 계정만 있으면 누구나 인증까지는 통과할 수 있다(동의
 
 | 클라이언트 | 키 | 용도 |
 |---|---|---|
-| `client.ts` `supabase` | publishable(anon) | 공개 데이터 읽기 (댓글 목록 등) |
-| `server-client.ts` `supabaseAdmin` | service role (RLS 우회) | 신뢰된 서버 쓰기 (댓글 등록, 카테고리 CUD — `verifyAdmin()` 통과 후) |
+| `client.ts` `supabase` | publishable(anon) | 공개 데이터 읽기 (글 · 댓글 목록 등). 브라우저에서 서버가 발급한 서명 토큰으로 이미지를 Storage에 올릴 때도 씀 (`upload-image.ts`) |
+| `server-client.ts` `supabaseAdmin` | service role (RLS 우회) | 신뢰된 서버 쓰기 (댓글 등록, 카테고리 CUD, 글 저장 · 삭제, 이미지 업로드 URL 발급 · 삭제 — 어드민 작업은 `verifyAdmin()` 통과 후), 임시저장 글 조회(`posts-admin.ts`) |
 | `session-client.ts` `createSessionClient()` | publishable + 세션 쿠키 | 로그인/로그아웃, 현재 사용자 확인 |
 
 카테고리 쓰기를 `session-client`(authenticated 역할)가 아니라 service role로 하는 이유: `authenticated`에 쓰기 grant를 주면 Google 로그인만 하면 누구나 REST API로 직접 쓸 수 있게 되기 때문. 어드민 판별은 서버 코드(`verifyAdmin()`) 한 곳에서만 한다.
@@ -146,10 +152,10 @@ Google 계정만 있으면 누구나 인증까지는 통과할 수 있다(동의
 
 ## 5. 설계 결정
 
-- **proxy는 세션을 읽는 경로(`/admin`)에서만 실행**: Supabase 가이드는 모든 경로에서 실행하라고 하지만, 블로그 글 페이지는 로그인과 무관한 정적 페이지라 불필요한 인증 확인이 붙지 않도록 범위를 좁혔다. `/auth/callback`은 라우트 핸들러가 직접 쿠키를 쓸 수 있어 proxy가 필요 없다.
+- **proxy는 세션을 읽는 경로(`/admin`, `/write`)에서만 실행**: Supabase 가이드는 모든 경로에서 실행하라고 하지만, 블로그 글 페이지는 로그인과 무관한 정적 페이지라 불필요한 인증 확인이 붙지 않도록 범위를 좁혔다. `/auth/callback`은 라우트 핸들러가 직접 쿠키를 쓸 수 있어 proxy가 필요 없다.
   - **세션을 읽는 페이지를 새로 만들면 matcher에도 반드시 추가한다.** 서버 컴포넌트는 쿠키를 쓸 수 없어서, 만료된 access token을 `getClaims()`가 갱신만 하고 저장하지 못한다 → 이미 쓴 refresh token이 다음 요청에서 재사용되고, Supabase가 재사용으로 판단하면 세션이 끊겨 로그인이 풀린다. (`/diary`도 공개 페이지지만 `isAdmin()`으로 세션을 읽어서 2026-10-04에 추가했다가, 2026-12-23 짧은 일기 삭제와 함께 뺐다.)
 - **proxy는 보조 수단**: Next.js 문서 권장대로 proxy는 토큰 갱신만 하고, 실제 인가는 데이터에 가까운 `verifyAdmin()`에서 한다. 서버 액션은 페이지를 거치지 않고 직접 호출될 수 있으므로 **쓰기 액션마다 맨 앞에서 `verifyAdmin()`을 호출**한다.
-- **브라우저용 Supabase 클라이언트 없음**: 로그인 시작·로그아웃을 서버 액션으로 처리하므로 필요 없다.
+- **브라우저용 세션 클라이언트 없음**: 로그인 시작·로그아웃을 서버 액션으로 처리하므로 필요 없다. 브라우저에서 쓰는 건 세션 없는 anon 클라이언트(`client.ts`)뿐이고, 이미지 업로드도 어드민 권한이 아니라 서버가 `verifyAdmin()` 뒤 발급한 일회용 서명 토큰으로 한다.
 - **어드민 판별은 이메일이 아니라 uuid**: 이메일은 바뀔 수 있지만 Supabase uuid는 계정 생성 시 정해져 바뀌지 않고, 나중에 같은 이메일로 다른 로그인 방식을 추가해도 헷갈리지 않는다.
 - **`ADMIN_USER_ID`가 비어 있으면 아무도 통과 못 함**: 배포 시 env 설정을 빠뜨려도 관리 페이지가 열리지 않는다 (fail closed).
 - **`getClaims()`로 사용자 확인**: 쿠키의 JWT를 디코딩만 하는 `getSession()`과 달리 서명을 검증한다.
