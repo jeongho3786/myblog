@@ -7,7 +7,7 @@ import remarkRehype from "remark-rehype";
 import rehypeUnwrapImages from "rehype-unwrap-images";
 import rehypePrettyCode from "rehype-pretty-code";
 import { toJsxRuntime, type Components } from "hast-util-to-jsx-runtime";
-import { components } from "@/mdx-components";
+import { components } from "@/lib/markdown-components";
 
 // DB에 저장된 글 본문(markdown)을 React 요소로 바꾼다.
 // 글 페이지(서버)와 글쓰기 화면의 미리보기(브라우저)가 이 함수를 같이 써서, 미리보기에서 본 모습 그대로 글이 올라간다.
@@ -21,15 +21,14 @@ const processor = unified()
   .use(remarkRehype)
   // 이미지만 있는 문단의 <p>를 벗겨낸다. 문단(p)의 첫 줄 들여쓰기(indent-4)가 이미지까지 밀어내지 않게.
   .use(rehypeUnwrapImages)
-  // 코드블록 하이라이트. 기존 MDX 설정(next.config.ts)과 같은 테마 · 옵션
+  // 코드블록 하이라이트
   .use(rehypePrettyCode, {
     theme: "one-dark-pro",
     // 배경색은 테마 대신 globals.css의 --color-code-bg를 쓴다
     keepBackground: false,
   });
 
-// mdx-components.tsx의 요소별 스타일에 markdown 이미지(![alt](url))용 img만 더한다.
-// MDX 글은 <Image>(next/image)를 직접 썼지만, markdown 이미지는 img 태그로 나온다.
+// markdown-components.tsx의 요소별 스타일에 markdown 이미지(![alt](url))용 img만 더한다.
 const markdownComponents = {
   ...components,
   img: ({ className, alt, src, ...props }: ComponentProps<"img">) =>
