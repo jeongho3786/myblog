@@ -2,7 +2,6 @@
 
 import { updateTag } from "next/cache";
 import { verifyAdmin } from "@/lib/dal";
-import { getAllPosts } from "@/lib/posts";
 import { compareCategories, MAX_CATEGORY_DEPTH } from "@/lib/categories";
 import { supabaseAdmin } from "@/lib/supabase/server-client";
 
@@ -333,34 +332,33 @@ export async function reorderCategory({
   return { error: null };
 }
 
-// 삭제 확인 때 보여줄 "이 폴더에 바로 속한 글" 목록.
+// 삭제 확인 때 보여줄 "이 폴더에 바로 속한 글" 목록 (임시저장 글 포함).
+// 글이 하나라도 있으면 삭제할 수 없다 (posts.category_id의 on delete restrict).
 // 트리에는 글 수를 표시하지 않기로 해서, 삭제 확인 영역을 열 때만 찾는다
 export async function findPostsInCategory(
-  slug: string,
+  id: string,
 ): Promise<
   | { posts: { slug: string; title: string }[]; error: null }
   | { posts: null; error: string }
 > {
-  // forbidden()은 Next.js가 403을 보여주려고 일부러 던지는 예외라 try 밖에 둔다
   await verifyAdmin();
 
-  // Supabase와 달리 getAllPosts(파일 읽기 · MDX import)는 실패하면 예외를 던지므로 try로 감싼다
-  try {
-    const posts = await getAllPosts();
+  // 임시저장 글도 삭제를 막으므로, RLS에 가려지지 않는 service role로 조회한다
+  const { data, error } = await supabaseAdmin
+    .from("posts")
+    .select("slug, title")
+    .eq("category_id", id)
+    .order("created_at", { ascending: false });
 
-    return {
-      posts: posts
-        .filter((post) => post.category === slug)
-        .map((post) => ({ slug: post.slug, title: post.title })),
-      error: null,
-    };
-  } catch (error) {
+  if (error) {
     console.error("[findPostsInCategory] 글 목록 조회 실패", error);
     return { posts: null, error: "연결된 글을 확인하지 못했습니다. 다시 시도해 주세요." };
   }
+
+  return { posts: data, error: null };
 }
 
-// 폴더를 삭제한다. 여기 속한 글은 MDX의 category가 DB에 없는 slug가 되어 uncategorized로 보인다
+// 폴더를 삭제한다. 하위 폴더나 글이 있으면 막는다
 export async function deleteCategory({ id }: { id: string }): Promise<ActionResult> {
   await verifyAdmin();
 
@@ -387,9 +385,10 @@ export async function deleteCategory({ id }: { id: string }): Promise<ActionResu
     .select("id");
 
   if (error) {
-    // 23503 = 외래 키 위반. 확인한 사이에 하위 폴더가 생긴 경우 on delete restrict에 걸린다
+    // 23503 = 외래 키 위반. 하위 폴더(categories.parent_id)나 글(posts.category_id)이 이 폴더를 가리키면
+    // on delete restrict에 걸린다 — 글 확인은 화면(findPostsInCategory)에서 먼저 하지만, 그 사이에 생긴 경우의 안전장치
     if (error.code === "23503") {
-      return { error: "하위 폴더가 있어서 삭제할 수 없습니다. 하위 폴더를 먼저 옮기거나 삭제해 주세요." };
+      return { error: "하위 폴더나 글이 있어서 삭제할 수 없습니다. 먼저 옮기거나 삭제해 주세요." };
     }
 
     console.error("[deleteCategory] delete 실패", error);

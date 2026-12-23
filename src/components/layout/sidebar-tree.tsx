@@ -24,7 +24,9 @@ const SidebarTree = ({
   uncategorized: SidebarPost[];
 }) => {
   const pathname = usePathname();
-  const activeSlug = pathname && pathname !== "/" ? pathname.slice(1) : null;
+  // 한글 slug는 주소에서 인코딩된 채(%EA%B1%B4…)로 올 수 있어서 되돌린 뒤 비교한다
+  const activeSlug =
+    pathname && pathname !== "/" ? decodeURIComponent(pathname.slice(1)) : null;
 
   // 처음에는 지금 보고 있는 글이 들어 있는 폴더와 그 상위 폴더들을 펼친다
   const [expanded, setExpanded] = useState<Set<string>>(

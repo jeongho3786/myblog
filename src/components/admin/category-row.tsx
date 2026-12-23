@@ -83,7 +83,7 @@ const CategoryRow = ({
     if (hasChildren) return;
 
     startTransition(async () => {
-      const result = await findPostsInCategory(slug);
+      const result = await findPostsInCategory(id);
 
       // 실패하면 linkedPosts가 null로 남아 삭제 버튼도 비활성화된 채로 유지된다
       if (result.error !== null) {
@@ -210,13 +210,15 @@ const CategoryRow = ({
                 : "연결된 글을 확인하는 중..."
               : linkedPosts.length === 0
                 ? "이 폴더에 바로 속한 글이 없습니다. 삭제할까요?"
-                : `글 ${linkedPosts.length}개가 uncategorized로 바뀝니다: ${linkedPosts
+                : `글 ${linkedPosts.length}개가 들어 있어서 삭제할 수 없습니다 (임시저장 글 포함): ${linkedPosts
                     .map((post) => post.title)
-                    .join(", ")}. 삭제할까요?`}
+                    .join(", ")}. 글을 다른 폴더로 옮기거나 삭제한 뒤 다시 시도해 주세요.`}
         </p>
 
         <div className="flex items-center gap-1.5">
-          {!hasChildren && (
+          {/* 하위 폴더나 글이 있으면 삭제할 수 없으므로 버튼을 보여주지 않는다.
+              글을 확인하는 중(linkedPosts === null)에는 비활성화된 버튼으로 보여준다 */}
+          {!hasChildren && (linkedPosts === null || linkedPosts.length === 0) && (
             <Button
               type="button"
               disabled={isPending || linkedPosts === null}

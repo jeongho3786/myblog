@@ -3,7 +3,8 @@ import type { ComponentProps } from "react";
 import Image, { type ImageProps } from "next/image";
 import Divider from "@/components/ui/divider";
 
-const components: MDXComponents = {
+// 본문 요소별 스타일. MDX(@next/mdx)와 DB 글의 markdown 렌더러(src/lib/markdown.tsx)가 같이 쓴다.
+export const components: MDXComponents = {
   h1: ({ className, ...props }: ComponentProps<"h1">) => (
     <h1
       className={`mt-0 mb-4 text-3xl font-bold tracking-tight text-foreground md:text-4xl ${className ?? ""}`}

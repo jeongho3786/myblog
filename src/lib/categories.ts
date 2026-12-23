@@ -2,7 +2,7 @@ import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase/client";
 
 // 사이드바 트리에 쓰이는 카테고리(폴더). 테이블 정의는 supabase/migrations/0004_categories.sql 참고.
-// slug는 MDX metadata.category가 가리키는 식별자라서 만든 뒤에는 바꾸지 않는다. 화면에 보이는 건 name.
+// 글(posts.category_id)은 id로 폴더를 가리킨다. 화면에 보이는 건 name.
 export interface Category {
   id: string;
   parent_id: string | null;
@@ -107,15 +107,15 @@ export function collectSubtreeIds(node: CategoryNode): string[] {
   return [node.id, ...node.children.flatMap(collectSubtreeIds)];
 }
 
-// 글의 category slug로 최상위부터의 경로를 만든다 (예: "react" → [dev, frontend, react]).
-// DB에 없는 slug거나 null이면 빈 배열 → uncategorized
+// 글의 category_id로 최상위부터의 경로를 만든다 (예: react 폴더의 id → [dev, frontend, react]).
+// null이면 빈 배열 → uncategorized
 export function getCategoryPath(
   categories: Category[],
-  slug: string | null,
+  categoryId: string | null,
 ): Category[] {
   const byId = new Map(categories.map((category) => [category.id, category]));
   const path: Category[] = [];
-  let current = categories.find((category) => category.slug === slug);
+  let current = categoryId ? byId.get(categoryId) : undefined;
 
   // 최대 깊이를 넘으면 멈춘다 (혹시 순환 구조가 있어도 무한 루프에 빠지지 않는다)
   while (current && path.length < MAX_CATEGORY_DEPTH) {
